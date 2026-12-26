@@ -1,2 +1,5 @@
 chapter-result.json
 *.tmp
+
+__pycache__/
+*.py[cod]
