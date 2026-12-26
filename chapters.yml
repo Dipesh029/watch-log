@@ -1,0 +1,45 @@
+name: Check chapters
+on:
+  workflow_dispatch:
+    inputs:
+      data: {description: Manga to check (sent by the app), required: true}
+      run: {description: Request id, required: true}
+permissions:
+  contents: write
+concurrency: chapters
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask MangaUpdates
+        env:
+          DATA: ${{ inputs.data }}
+          RUN: ${{ inputs.run }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+          API = "https://api.mangaupdates.com/v1/series/"
+          def call(path, body=None):
+              req = urllib.request.Request(API + path, data=json.dumps(body).encode() if body else None,
+                  headers={"Content-Type": "application/json", "User-Agent": "watch-log/1.0"})
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  return json.load(r)
+          out = {}
+          for m in json.loads(os.environ["DATA"]):
+              try:
+                  mid = m.get("mid") or call("search", {"search": m["t"], "perpage": 1})["results"][0]["record"]["series_id"]
+                  s = call(str(int(mid)))
+                  out[m["id"]] = {"mid": int(mid), "name": s["title"], "latest": s.get("latest_chapter")}
+              except Exception as e:
+                  print("Failed:", m.get("t"), e)
+              time.sleep(1)
+          json.dump({"run": os.environ["RUN"], "items": out}, open("latest.json", "w"))
+          PY
+      - name: Save result
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add latest.json
+          git commit -m "Update latest chapters"
+          git push
