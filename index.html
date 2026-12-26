@@ -2,53 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#101827">
+  <meta name="theme-color" content="#0b1220">
   <title>Watch Log</title>
   <link rel="stylesheet" href="src/app.css">
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <div><p class="eyebrow">PERSONAL LIBRARY</p><h1>Watch Log</h1></div>
-    <button id="backupBtn" class="quiet">Backup / Restore</button>
+    <h1>Watch Log</h1>
+    <button id="backupBtn" type="button" class="quiet">Backup / Restore</button>
   </header>
   <main>
+    <div id="storageWarning" class="warning hidden" role="alert">
+      <p id="storageMessage"></p>
+      <button id="rawBtn" type="button" class="hidden">Download stored data</button>
+    </div>
     <section class="summary" id="summary" aria-live="polite"></section>
     <section class="panel">
       <form id="addForm" class="add-form">
-        <label>Title<input id="titleInput" maxlength="200" required placeholder="Add a movie, show, anime or manga"></label>
+        <label>Title<input id="titleInput" maxlength="200" required autocomplete="off" placeholder="Movie, show, anime or manga"></label>
         <label>Type<select id="typeInput"><option value="movie">Movie</option><option value="tv">TV show</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
-        <label id="seasonField" class="hidden">Seasons<input id="seasonsInput" placeholder="e.g. 12, 8, 10" inputmode="numeric"></label>
+        <label id="yearField">Release year<input id="yearInput" type="number" min="1800" max="3000" placeholder="Optional"></label>
+        <label id="seasonField" class="hidden">Episodes per season<input id="seasonsInput" placeholder="12, 8 (0 = unknown)"></label>
         <button class="primary" type="submit">Add title</button>
       </form>
     </section>
+    <label class="log-date">Date used when you tick episodes, mark watched or add chapters<input id="logDate" type="date"></label>
     <section class="toolbar">
-      <div class="tabs" id="tabs" role="tablist">
-        <button data-filter="all" class="active">All</button>
-        <button data-filter="movie">Movies</button>
-        <button data-filter="tv">Shows</button>
-        <button data-filter="anime">Anime</button>
-        <button data-filter="manga">Manga</button>
-        <button data-filter="favorites">Favourites</button>
+      <div class="tabs" id="tabs" role="group" aria-label="Category">
+        <button type="button" data-filter="all">All</button>
+        <button type="button" data-filter="movie">Movies</button>
+        <button type="button" data-filter="tv">Shows</button>
+        <button type="button" data-filter="anime">Anime</button>
+        <button type="button" data-filter="manga">Manga</button>
       </div>
-      <input id="searchInput" type="search" placeholder="Search your library" aria-label="Search your library">
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Search titles" aria-label="Search titles">
+        <select id="statusFilter" aria-label="Status"><option value="all">Any status</option><option value="watched">Watched</option><option value="unwatched">Unwatched / unfinished</option></select>
+        <select id="sortInput" aria-label="Sort by"><option value="added">Recently added</option><option value="title">Title A–Z</option><option value="activity">Last watched or read</option><option value="rating">Highest rated</option></select>
+        <label class="check"><input id="favFilter" type="checkbox">Favourites only</label>
+      </div>
     </section>
-    <section id="library" class="library" aria-live="polite"></section>
+    <p id="resultCount" class="small" role="status"></p>
+    <section id="library" class="library"></section>
   </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+
   <dialog id="backupDialog">
-    <div class="dialog-head"><h2>Backup and restore</h2><button id="closeBackup" class="icon-btn" aria-label="Close">×</button></div>
-    <p>Your library is stored in this browser only. Export a backup regularly, especially before clearing browser data or changing devices.</p>
+    <div class="dialog-head"><h2>Backup and restore</h2><button id="closeBackup" type="button" class="icon-btn" aria-label="Close">×</button></div>
+    <p>Your library is stored in this browser only. Export a backup regularly.</p>
     <div class="dialog-actions">
-      <button id="exportTextBtn" class="primary">Download notes-friendly list (.txt)</button><button id="exportBtn" class="quiet">Download full restore backup (.json)</button>
-      <label class="file-label">Import full JSON backup<input id="importInput" type="file" accept=".json,application/json"></label>
+      <button id="exportTextBtn" type="button" class="primary">Download list (.txt)</button>
+      <button id="exportBtn" type="button">Download full backup (.json)</button>
+      <label class="file-label">Restore a JSON backup<input id="importInput" type="file" accept=".json,application/json"></label>
     </div>
-    <p class="hint">Import validates the file before changing your library. You can merge it with this browser's list or replace the list.</p>
     <p id="backupStatus" role="status" class="status"></p>
+    <div id="importChoice" class="hidden">
+      <p id="importSummary"></p>
+      <p class="small">Merge keeps everything here and adds the backup. Where both have a title, the backup's details win and watch history is combined. Replace removes what is here now.</p>
+      <div class="dialog-actions">
+        <button id="mergeBtn" type="button" class="primary">Merge</button>
+        <button id="replaceBtn" type="button" class="danger">Replace library</button>
+        <button id="cancelImport" type="button">Cancel</button>
+      </div>
+    </div>
   </dialog>
-  <template id="emptyTemplate"><div class="empty"><strong>No titles here yet</strong><span>Add something above to start your library.</span></div></template>
   <footer>Private to this browser · No account · No cloud sync</footer>
 </body>
 </html>
