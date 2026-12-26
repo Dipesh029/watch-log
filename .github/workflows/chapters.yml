@@ -1,0 +1,44 @@
+name: Check chapters
+run-name: watchlog chapters ${{ inputs.run }}
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: Manga to check, as a JSON array of id, search title and optional MangaUpdates id
+        required: true
+        type: string
+      run:
+        description: Request id
+        required: true
+        type: string
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: watchlog-chapters
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Privacy notice
+        if: github.repository_visibility == 'public'
+        run: echo "::warning::This repository is public, so this chapter-check result is visible to anyone. Make the repository private to keep matched titles private."
+      - name: Ask MangaUpdates
+        env:
+          DATA: ${{ inputs.data }}
+          RUN: ${{ inputs.run }}
+        run: python3 scripts/mu_check.py
+      - name: Publish result
+        env:
+          RUN: ${{ inputs.run }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/mu_check.py --publish

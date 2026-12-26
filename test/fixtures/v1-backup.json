@@ -1,0 +1,41 @@
+[
+  {
+    "id": "m1movie",
+    "type": "movie",
+    "title": "Test Movie",
+    "year": 2020,
+    "date": "2020-05-01",
+    "rating": 4,
+    "note": "liked it",
+    "pick": true
+  },
+  {
+    "id": "t1show",
+    "type": "tv",
+    "title": "Test Show",
+    "seasons": [2, 2],
+    "eps": { "1x1": "2024-01-02", "1x2": 0 },
+    "kr": true,
+    "tid": 42,
+    "rating": 5,
+    "note": "a note"
+  },
+  {
+    "id": "a1anime",
+    "type": "anime",
+    "title": "Test Anime",
+    "seasons": [1],
+    "eps": {}
+  },
+  {
+    "id": "g1manga",
+    "type": "manga",
+    "title": "Test Manga",
+    "read": 10,
+    "log": { "2024": 10 },
+    "latest": 12,
+    "mid": 55,
+    "match": "Test Manga",
+    "alt": "Alias"
+  }
+]

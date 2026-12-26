@@ -1,0 +1,6 @@
+{
+  "maxItems": 300,
+  "maxPayloadChars": 50000,
+  "maxTitleLength": 300,
+  "maxIdLength": 32
+}
