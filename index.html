@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watch and read log</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8zJ6E0DYz0JSR/VMFjAhhm/l7FNSsELQas9JWgX1NSo='; style-src 'unsafe-inline'; img-src https:; connect-src https://api.github.com https://api.tvmaze.com https://graphql.anilist.co; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watch and read log</title><style>
 :root{color-scheme:light;--bg:#f1f2f9;--card:#fff;--ink:#181a33;--mute:#62668a;--line:#dcdeed;--on:#5546e8;--onink:#fff}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#11121f;--card:#1c1e33;--ink:#ecedfa;--mute:#a3a7ca;--line:#33365a;--on:#a096ff;--onink:#11121f}}
 *{box-sizing:border-box}body{margin:0 auto;max-width:720px;padding:16px 16px 130px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
@@ -89,7 +89,7 @@ function render(){
   $('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
   const backup=`<div class="row"><button id="exp">Download backup</button><label>Restore <input type="file" id="imp" accept=".json"></label></div>`;
   if(tab==='picks'){$('main').innerHTML=`<div class="row"><button data-p="all" class="${pf==='all'?'on':''}">All rated</button><button data-p="pick" class="${pf==='pick'?'on':''}">Stood out</button></div><input id="q" type="search" placeholder="Search your picks" value="${esc(q)}" style="width:100%"><div id="list"></div>`;return list()}
-  if(tab==='sync'){$('main').innerHTML=`<div class="card"><div class="row"><input class="grow" id="repo" placeholder="username/repository" value="${esc(gh.repo||'')}"></div><div class="row"><input class="grow" id="tok" type="password" placeholder="GitHub token" value="${esc(gh.token||'')}"></div><div class="row"><button data-x="gh">Save</button><button data-x="forget">Forget token</button></div></div><div class="row"><button class="on" data-x="chap">Check new chapters</button></div><small>Check the matched name on each manga after syncing.</small>${backup}`;return}
+  if(tab==='sync'){$('main').innerHTML=`<div class="card"><div class="row"><input class="grow" id="repo" placeholder="username/repository" value="${esc(gh.repo||'')}"></div><div class="row"><input class="grow" id="tok" type="password" autocomplete="current-password" placeholder="GitHub token" value="${esc(gh.token||'')}"></div><div class="row"><button data-x="gh">Use token</button><button data-x="forget">Forget token</button></div></div><div class="row"><button class="on" data-x="chap">Check new chapters</button></div><small>Check the matched name on each manga after syncing.</small>${backup}`;return}
   if(tab==='years'){$('main').innerHTML=years()+backup;return}
   $('main').innerHTML=`<form id="f" class="row"><input class="grow" id="t" placeholder="Add a title" required><button class="on">Add</button></form>
   <div class="row"><label>Date ${tab==='manga'?'read':'watched'} <input type="date" id="when" value="${when}"></label><small>Clear it if you don’t know.</small></div>
@@ -105,14 +105,14 @@ async function syncManga(i){
   if(m.latest_chapter)i.latest=m.latest_chapter;
 }
 const CFG='watchlog.gh';
-let gh={};try{gh=JSON.parse(localStorage.getItem(CFG))||{}}catch(e){}
+let gh={};try{gh={repo:(JSON.parse(localStorage.getItem(CFG))||{}).repo};localStorage.setItem(CFG,JSON.stringify(gh))}catch(e){}
 async function ghApi(path,opt={}){
   const r=await fetch(`https://api.github.com/repos/${gh.repo}/${path}`,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+gh.token,Accept:'application/vnd.github.raw+json'}});
   if(!r.ok)throw new Error('GitHub said '+r.status);return r;
 }
 async function checkChapters(){
   const list=items.filter(i=>i.type==='manga');
-  if(!gh.repo||!gh.token)return say('Save your repository and token first.');
+  if(!gh.repo||!gh.token)return say('Enter your repository and token, then tap Use token.');
   if(!list.length)return say('Add a manga first.');
   const run=String(Date.now());
   say('Starting the check…');
@@ -158,7 +158,7 @@ document.addEventListener('click',async ev=>{
   if(b.dataset.tab){tab=b.dataset.tab;open=null;q='';return render()}
   if(b.dataset.p){pf=b.dataset.p;return render()}
   if(b.dataset.k2){kf=b.dataset.k2;return render()}
-  if(b.dataset.x==='gh'){gh={repo:$('repo').value.trim(),token:$('tok').value.trim()};try{localStorage.setItem(CFG,JSON.stringify(gh))}catch(e){}return say('Saved on this device.')}
+  if(b.dataset.x==='gh'){const repo=$('repo').value.trim();if(!/^[\w-]+\/[\w.-]+$/.test(repo))return say('Enter it as username/repository.');gh={repo,token:$('tok').value.trim()};try{localStorage.setItem(CFG,JSON.stringify({repo:gh.repo}))}catch(e){}return say('Ready. The token stays only until you close this page.')}
   if(b.dataset.x==='forget'){gh={};try{localStorage.removeItem(CFG)}catch(e){}return render()}
   if(b.dataset.x==='chap'){b.disabled=true;try{await checkChapters()}catch(e){say(e.message)}b.disabled=false;return}
   if(b.dataset.x==='bulk'){
@@ -214,6 +214,8 @@ document.addEventListener('change',async e=>{
   if(t.id!=='imp'||!t.files[0])return;
   try{
     const d=JSON.parse(await t.files[0].text());
+    const int=n=>Number.isInteger(n)&&n>=0&&n<=9999;
+    if(!d.every(i=>['movie','tv','anime','manga'].includes(i.type)&&(i.year==null||int(i.year))&&(i.seasons===undefined||Array.isArray(i.seasons)&&i.seasons.length<200&&i.seasons.every(int))&&(i.read===undefined||int(i.read))))throw 0;
     if(!d.every(i=>/^[a-z0-9]+$/.test(i.id)&&i.title&&typeof i.title==='string'&&(i.type==='movie'||(ep(i)&&i.eps&&Array.isArray(i.seasons))||(i.type==='manga'&&i.log&&Number.isFinite(i.read)))))throw 0;
     const ids=new Set(d.map(i=>i.id));items=items.filter(i=>!ids.has(i.id)).concat(d);canSave=true;save();render();say('Backup restored.');
   }catch(x){say('That file is not a backup from this app.')}
