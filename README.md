@@ -1,14 +1,17 @@
-# Watch Log (v3.1)
+# Watch Log (v3.3)
 
 A static, private tracker for movies, TV shows, anime and manga. No account, server, API or build step.
 
 ## Upload to GitHub
 1. Unzip on a computer. In the repository choose **Add file → Upload files**.
-2. Drag in the *contents* of the `watch-log` folder, keeping `src/` and `tests/`.
+2. Drag in the *contents* of the `watch-log` folder, keeping `src/`, `icons/` and `tests/`.
 3. Choose **Create a new branch** and open a pull request into `main`.
 4. On that branch delete `chapters.yml` if present (uploading does not delete files).
 When releasing a new version, update `?v=` in `index.html` so browsers fetch the new files.
 5. Merge. Pages: **Settings → Pages → Deploy from a branch → main → /(root)**.
+
+## Install on Android
+Open the GitHub Pages address in Chrome, then tap **Install app** on the page, or the ⋮ menu → **Add to Home screen → Install**. When releasing a new version, also update the version in `sw.js`.
 
 ## Features
 - Movies: watched year and date, repeat viewings. New watched titles without a year get the current year, and every new title records the date added.

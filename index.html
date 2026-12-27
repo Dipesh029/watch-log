@@ -2,19 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#000000">
   <title>Watch Log</title>
-  <link rel="stylesheet" href="src/app.css?v=3.1">
-  <script type="module" src="src/app.js?v=3.1"></script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="src/app.css?v=3.3">
+  <script type="module" src="src/app.js?v=3.3"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v3.1</span>
+    <span class="version">v3.3</span>
     <h1>Watch Log</h1>
-    <div class="row"><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup / Restore</button></div>
+    <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
   </header>
   <main>
     <div id="storageWarning" class="warning hidden" role="alert">
@@ -23,7 +26,11 @@
       <button id="startFresh" type="button" class="hidden">Start fresh</button>
     </div>
     <section class="summary" id="summary" aria-live="polite"></section>
-    <section class="panel">
+    
+    
+    
+    <details id="addPanel" class="panel">
+      <summary>＋ Add a title</summary>
       <form id="addForm" class="add-form">
         <label>Title<input id="titleInput" maxlength="200" required autocomplete="off" placeholder="Movie, show, anime or manga"></label>
         <label>Type<select id="typeInput"><option value="movie">Movie</option><option value="tv">TV show</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
@@ -33,9 +40,20 @@
         <label class="check"><input id="koreanInput" type="checkbox">Korean</label>
         <button class="primary" type="submit">Add title</button>
       </form>
-    </section>
-    <label class="log-date">Date used when you tick episodes, mark watched or add chapters<input id="logDate" type="date"></label>
-    <section class="toolbar">
+    </details>
+    <input id="searchInput" type="search" placeholder="Search titles" aria-label="Search titles" enterkeyhint="search">
+    <details id="filterPanel" class="panel">
+      <summary>Filters and date</summary>
+      <div class="filters">
+        
+        <select id="statusFilter" aria-label="Status"><option value="all">Any status</option><option value="done">Watched / completed</option><option value="active">In progress / reading</option><option value="new">Not started / to watch</option></select>
+        <select id="yearFilter" aria-label="Year watched"><option value="all">All years</option></select>
+        <select id="sortInput" aria-label="Sort by"><option value="year">By year watched</option><option value="added">Recently added</option><option value="title">Title A–Z</option><option value="activity">Last watched or read</option><option value="rating">Highest rated</option></select>
+        <label class="check"><input id="favFilter" type="checkbox">Favourites only</label>
+      </div>
+      <label class="log-date">Date used when you tick episodes, mark watched or add chapters<input id="logDate" type="date"></label>
+    </details>
+    <nav class="nav" aria-label="Sections">
       <div class="tabs" id="tabs" role="group" aria-label="Category">
         <button type="button" data-filter="all">All</button>
         <button type="button" data-filter="movie">Movies</button>
@@ -44,14 +62,7 @@
         <button type="button" data-filter="manga">Manga</button>
         <button type="button" data-filter="korean">Korean</button>
       </div>
-      <div class="filters">
-        <input id="searchInput" type="search" placeholder="Search titles" aria-label="Search titles">
-        <select id="statusFilter" aria-label="Status"><option value="all">Any status</option><option value="done">Watched / completed</option><option value="active">In progress / reading</option><option value="new">Not started / to watch</option></select>
-        <select id="yearFilter" aria-label="Year watched"><option value="all">All years</option></select>
-        <select id="sortInput" aria-label="Sort by"><option value="year">By year watched</option><option value="added">Recently added</option><option value="title">Title A–Z</option><option value="activity">Last watched or read</option><option value="rating">Highest rated</option></select>
-        <label class="check"><input id="favFilter" type="checkbox">Favourites only</label>
-      </div>
-    </section>
+    </nav>
     <p id="resultCount" class="small" role="status"></p>
     <section id="library" class="library"></section>
   </main>
