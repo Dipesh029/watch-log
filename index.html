@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.tvmaze.com https://graphql.anilist.co; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://static.tvmaze.com https://s4.anilist.co; connect-src https://api.tvmaze.com https://graphql.anilist.co; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#000000">
@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="src/app.css?v=5.1">
-  <script type="module" src="src/app.js?v=5.1"></script>
+  <link rel="stylesheet" href="src/app.css?v=5.2">
+  <script type="module" src="src/app.js?v=5.2"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v5.1</span>
+    <span class="version">v5.2</span>
     <h1>Watch Log</h1>
     <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="syncBtn" type="button">Updates</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
   </header>
@@ -110,6 +110,6 @@
     <div id="syncList" class="library"></div>
   </dialog>
   <footer>Private to this browser · No account · No cloud sync</footer>
-  <script type="module" src="src/sync.js?v=5.1"></script>
+  <script type="module" src="src/sync.js?v=5.2"></script>
 </body>
 </html>
