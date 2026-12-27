@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="src/app.css?v=3.3">
-  <script type="module" src="src/app.js?v=3.3"></script>
+  <link rel="stylesheet" href="src/app.css?v=4.0">
+  <script type="module" src="src/app.js?v=4.0"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v3.3</span>
+    <span class="version">v4.0</span>
     <h1>Watch Log</h1>
     <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
   </header>
@@ -34,6 +34,7 @@
       <form id="addForm" class="add-form">
         <label>Title<input id="titleInput" maxlength="200" required autocomplete="off" placeholder="Movie, show, anime or manga"></label>
         <label>Type<select id="typeInput"><option value="movie">Movie</option><option value="tv">TV show</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
+        <label id="releaseField">Release year<input id="releaseInput" type="number" min="1870" max="2100" placeholder="Optional"></label>
         <label id="yearField">Year watched<input id="yearInput" type="number" min="1900" max="2100"></label>
         <label id="seasonField" class="hidden">Episodes per season<input id="seasonsInput" placeholder="12, 8 (0 = unknown)"></label>
         <label id="watchedField" class="check"><input id="watchedInput" type="checkbox" checked>Watched</label>
@@ -80,6 +81,7 @@
     <div id="importChoice" class="hidden">
       <p id="importSummary"></p>
       <p class="small">Merge keeps everything here and adds the backup. Where both have a title, the backup's details win and watch history is combined. Replace removes what is here now.</p>
+      <div id="importConflicts"></div>
       <div class="dialog-actions">
         <button id="mergeBtn" type="button" class="primary">Merge</button>
         <button id="replaceBtn" type="button" class="danger">Replace library</button>

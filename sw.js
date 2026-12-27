@@ -1,7 +1,7 @@
 // Network first, so a new upload shows up straight away. The cache is only for offline use.
 const PREFIX = 'watch-log-';
-const CACHE = `${PREFIX}3.3`;
-const FILES = ['./', 'src/app.css?v=3.3', 'src/app.js?v=3.3', 'manifest.webmanifest', 'icons/icon-192.png'];
+const CACHE = `${PREFIX}4.0`;
+const FILES = ['./', 'src/app.css?v=4.0', 'src/app.js?v=4.0', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE)
@@ -22,6 +22,8 @@ self.addEventListener('fetch', event => {
     try {
       const response = await fetch(request.url, { cache: 'no-cache' });
       if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+      // During a server outage, prefer the saved copy.
+      else if (response.status >= 500) return (await cache.match(request)) || response;
       return response;
     } catch {
       return (await cache.match(request, { ignoreSearch: request.mode === 'navigate' })) || Response.error();
