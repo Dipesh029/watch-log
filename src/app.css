@@ -108,3 +108,6 @@ dialog>label{margin-top:10px}
 a{color:var(--blue-ink)}
 .sync-results{display:grid;gap:6px;margin-top:8px}
 .season>p{margin-bottom:6px}
+.poster{width:46px;height:65px;flex:none;object-fit:cover;border-radius:7px;background:var(--field)}
+.season summary .poster,.sync-results .poster{margin-right:10px}
+.sync-results button{display:flex;align-items:center;text-align:left}

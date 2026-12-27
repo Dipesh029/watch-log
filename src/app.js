@@ -629,6 +629,12 @@ function renderCard(item) {
   copy.append(el('h2', { class: 'item-title' }, `${item.favorite ? '★ ' : ''}${nameOf(item)}`), el('div', { class: 'meta' }, meta));
   if (item.added) copy.append(el('div', { class: 'meta' }, `Added ${fmtDate(item.added)}`));
   if (item.rating) copy.append(el('div', { class: 'meta' }, `Rated ${item.rating}/5`));
+  const art = posters[item.id]?.image;
+  if (typeof art === 'string' && /^https:\/\/(static\.tvmaze\.com|s4\.anilist\.co)\//.test(art)) {
+    const img = el('img', { src: art, alt: '', class: 'poster', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    img.addEventListener('error', () => img.remove());
+    main.append(img);
+  }
   main.append(copy, button(open ? 'Close' : 'Details', () => { expanded = open ? null : item.id; draft = {}; render(); }, { 'aria-expanded': open }));
   copy.addEventListener('click', () => main.querySelector('button').click());
   card.append(main);
@@ -668,6 +674,7 @@ function renderYearFilter() {
   select.value = [...select.options].some(o => o.value === current) ? current : 'all';
 }
 const BATCH = 100;
+let posters = {};
 let limit = BATCH;
 let limitFor = '';
 function render() {
@@ -675,6 +682,7 @@ function render() {
   try { draw(); } finally { memo = null; }
 }
 function draw() {
+  try { posters = JSON.parse(localStorage.getItem('watchlog.sync.v1')) || {}; } catch { posters = {}; }
   const focus = document.activeElement?.closest?.('#library') ? document.activeElement.getAttribute('aria-label') || document.activeElement.textContent : null;
   renderSummary();
   renderYearFilter();
@@ -1157,6 +1165,7 @@ document.addEventListener('watchlog:watched', async ({ detail: { id, keys, undat
   }, 'Marked watched');
   document.dispatchEvent(new Event('watchlog:changed'));
 });
+document.addEventListener('watchlog:posters', () => { if (!expanded) render(); });
 window.addEventListener('storage', event => {
   if (!navigator.locks && event.key === KEY && Date.now() - lastSaved < 2000) setTimeout(() => toast('Another tab saved at almost the same time. Check that your last change is still here.', true));
 });
