@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="src/app.css?v=5.2">
-  <script type="module" src="src/app.js?v=5.2"></script>
+  <link rel="stylesheet" href="src/app.css?v=5.3">
+  <script type="module" src="src/app.js?v=5.3"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v5.2</span>
+    <span class="version">v5.3</span>
     <h1>Watch Log</h1>
     <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="syncBtn" type="button">Updates</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
   </header>
@@ -47,7 +47,7 @@
       <summary>Filters and date</summary>
       <div class="filters">
         
-        <select id="statusFilter" aria-label="Status"><option value="all">Any status</option><option value="done">Watched / completed</option><option value="active">In progress / reading</option><option value="new">Not started / to watch</option></select>
+        <select id="statusFilter" aria-label="Status"><option value="all">Any status</option><option value="done">Watched / completed</option><option value="active">In progress / reading</option><option value="new">Not started / to watch</option><option value="stopped">Stopped</option></select>
         <select id="yearFilter" aria-label="Year watched"><option value="all">All years</option></select>
         <select id="sortInput" aria-label="Sort by"><option value="year">By year watched</option><option value="added">Recently added</option><option value="title">Title A–Z</option><option value="activity">Last watched or read</option><option value="rating">Highest rated</option></select>
         <label class="check"><input id="favFilter" type="checkbox">Favourites only</label>
@@ -110,6 +110,6 @@
     <div id="syncList" class="library"></div>
   </dialog>
   <footer>Private to this browser · No account · No cloud sync</footer>
-  <script type="module" src="src/sync.js?v=5.2"></script>
+  <script type="module" src="src/sync.js?v=5.3"></script>
 </body>
 </html>
