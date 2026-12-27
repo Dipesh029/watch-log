@@ -1,4 +1,4 @@
-# Watch Log (v5.3)
+# Watch Log (v5.4)
 
 A private tracker for movies, TV shows, anime and manga. A static site: no backend, account or build step.
 
