@@ -68,7 +68,6 @@ function parseLibrary(data) {
     if (item.note != null && typeof item.note !== 'string') fail('an invalid note');
     if (item.years !== undefined && (!Array.isArray(item.years) || item.years.some(y => !Number.isInteger(y)))) fail('invalid watched years');
     if (item.views !== undefined && (!Array.isArray(item.views) || item.views.some(v => typeof v !== 'string' || !isDate(v)))) fail('invalid viewing dates');
-    if (item.released != null && !Number.isInteger(item.released)) fail('an invalid release year');
     if (isSeries(item)) {
       item.seasons ??= [];
       item.eps ??= {};
@@ -177,7 +176,7 @@ function yearsOf(item) {
 }
 // One of: 'new' (not started), 'active' (in progress), 'done' (watched or completed).
 function stateOf(item) {
-  if (item.type === 'movie') return validYear(Number(item.year)) ? 'done' : 'new';
+  if (item.type === 'movie') return validYear(Number(item.year)) || item.done ? 'done' : 'new';
   if (item.type === 'manga') return item.done ? 'done' : item.read > 0 || yearsOf(item).length ? 'active' : 'new';
   const p = progress(item);
   if (item.done || p.remaining === 0) return 'done';
@@ -194,7 +193,7 @@ function status(item) {
   const years = yearsOf(item).join(', ');
   const parts = [stateLabel(item)];
   if (item.type === 'movie') {
-    if (stateOf(item) === 'done') parts.push(item.date ? fmtDate(item.date) : years);
+    if (stateOf(item) === 'done') parts.push(item.date ? fmtDate(item.date) : years || 'year unknown');
     if (item.date && yearsOf(item).length > 1) parts.push(`years ${years}`);
     return parts.join(' · ');
   }
@@ -271,8 +270,7 @@ function editForm(item) {
       field(item, 'last', 'Last watched', item.last, 'date'));
   }
   if (item.type === 'movie') {
-    grid.append(field(item, 'released', 'Release year', item.released, 'number', { min: 1870, max: 2100 }),
-      field(item, 'date', 'Watched date (optional)', item.date, 'date'));
+    grid.append(field(item, 'date', 'Watched date (optional)', item.date, 'date'));
   }
   if (item.type === 'manga') {
     grid.append(field(item, 'read', 'Last read chapter', item.read, 'number', { min: 0, step: 'any' }),
@@ -309,11 +307,6 @@ function saveEdit(item) {
     years = parseYears(d.years);
     if (!years) return toast('Enter years like 2023, 2025.', true);
     changes.years = years;
-  }
-  if (d.released !== undefined) {
-    const released = d.released === '' ? null : Number(d.released);
-    if (released !== null && !(Number.isInteger(released) && released >= 1870 && released <= 2100)) return toast('Enter a release year between 1870 and 2100.', true);
-    changes.released = released;
   }
   if (item.type === 'movie') {
     const dateChanged = d.date !== undefined && d.date !== (item.date || '');
@@ -448,7 +441,7 @@ function renderDetails(item) {
       if (seen && !confirm('Mark as unwatched? Watched dates and years will be removed.')) return;
       delete draft.date; delete draft.years;
       update(item.id, t => {
-        if (seen) { t.date = ''; t.year = null; delete t.years; delete t.views; }
+        if (seen) { t.date = ''; t.year = null; delete t.years; delete t.views; delete t.done; }
         else addViewing(t, logDate());
       });
     }));
@@ -500,6 +493,7 @@ function renderCard(item) {
   const copy = el('div', { class: 'item-copy' });
   const meta = [isKorean(item) ? `Korean ${LABELS[item.type].replace('Movie', 'movie')}` : LABELS[item.type], status(item)].join(' · ');
   copy.append(el('h2', { class: 'item-title' }, `${item.favorite ? '★ ' : ''}${nameOf(item)}`), el('div', { class: 'meta' }, meta));
+  if (item.added) copy.append(el('div', { class: 'meta' }, `Added ${fmtDate(item.added)}`));
   if (item.rating) copy.append(el('div', { class: 'meta' }, `Rated ${item.rating}/5`));
   main.append(copy, button(open ? 'Close' : 'Details', () => { expanded = open ? null : item.id; draft = {}; render(); }, { 'aria-expanded': open }));
   card.append(main);
@@ -633,10 +627,6 @@ function parseList(text, type, fallbackYear, dashIsKorean) {
       if ((m = take(/\s+[–—-]\s+(?:watched|last read|last watched)\s+(\d{4}-\d{2}-\d{2})$/i))) { entry.date = m[1]; more = true; }
       if (type === 'manga' && (m = take(/(?:\s*[–—:,(-]\s*|\s+)(?:ch|chapter)\.?\s*(\d+(?:\.\d+)?)\)?$/i))) { entry.read = Number(m[1]); more = true; }
     }
-    if (type === 'movie') {
-      const m = take(/\s*\((18[7-9]\d|19\d\d|20\d\d)\)$/);
-      if (m && title) entry.released = Number(m[1]); else if (m) title = line.replace(DASH, '').trim();
-    }
     if (!/[\p{L}\p{N}]/u.test(title)) return problem('no title found.');
     if (title.length > 200) return problem('title is longer than 200 characters.');
     freshYear = false;
@@ -646,7 +636,7 @@ function parseList(text, type, fallbackYear, dashIsKorean) {
   return { entries, issues };
 }
 // Returns the new library plus what happened to each line.
-function applyList(list, entries) {
+function applyList(list, entries, undated = false) {
   const next = structuredClone(list);
   const report = { added: [], updated: [], skipped: [] };
   for (const e of entries) {
@@ -654,8 +644,8 @@ function applyList(list, entries) {
     const isNew = !item;
     const before = isNew ? '' : JSON.stringify(item);
     if (isNew) {
-      item = { id: uid(), type: e.type, title: e.title, korean: e.korean, rating: 0, note: '' };
-      if (e.type === 'movie') Object.assign(item, { released: null, year: null, date: '' });
+      item = { id: uid(), type: e.type, title: e.title, korean: e.korean, rating: 0, note: '', added: today() };
+      if (e.type === 'movie') Object.assign(item, { year: null, date: '' });
       else if (e.type === 'manga') Object.assign(item, { read: 0, log: {} });
       else Object.assign(item, { seasons: [], seasonNums: [], eps: {} });
       next.push(item);
@@ -663,16 +653,16 @@ function applyList(list, entries) {
     if (e.korean) item.korean = true;
     if (e.favorite) item.favorite = true;
     if (e.rating && !item.rating) item.rating = e.rating;
-    if (e.released && !item.released) item.released = e.released;
     if (!e.todo) {
       // A new title with no year gets the current year. An existing one only gains years that were written down.
-      const year = e.year ?? (e.date ? Number(e.date.slice(0, 4)) : isNew || stateOf(item) === 'new' ? thisYear() : null);
+      const year = e.year ?? (e.date ? Number(e.date.slice(0, 4)) : !undated && (isNew || stateOf(item) === 'new') ? thisYear() : null);
       const wasNew = stateOf(item) === 'new';
       const years = new Set(item.years || (item.type === 'movie' && validYear(Number(item.year)) ? [Number(item.year)] : []));
       if (year) years.add(year);
       if (years.size) item.years = [...years].sort((a, b) => a - b);
       if (item.type === 'movie') {
         item.year = item.years?.at(-1) ?? item.year;
+        if (!validYear(Number(item.year))) item.done = true;
         if (e.date && e.date.startsWith(String(item.year))) item.date = e.date;
         else if (item.date && !item.date.startsWith(String(item.year))) { item.views = [...new Set([...(item.views || []), item.date])].sort(); item.date = ''; }
       } else {
@@ -704,11 +694,12 @@ function previewList() {
     const box = $('listPreview');
     if (issues.length) box.append(section('Check these lines', issues, true));
     if (!entries.length) throw new Error('No titles found.');
-    const { report } = applyList(items, entries);
+    const undated = $('listUndated').checked;
+    const { report } = applyList(items, entries, undated);
     const count = type => entries.filter(e => e.type === type).length;
     const years = new Map();
     for (const e of entries) {
-      const key = e.todo ? 'to watch' : e.year || (e.date ? e.date.slice(0, 4) : `no year (new titles get ${thisYear()})`);
+      const key = e.todo ? 'to watch' : e.year || (e.date ? e.date.slice(0, 4) : (undated ? 'year unknown' : `no year (new titles get ${thisYear()})`));
       years.set(key, (years.get(key) || 0) + 1);
     }
     box.prepend(
@@ -734,7 +725,7 @@ function download(content, name, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function notesLine(i) {
-  const parts = [`• ${nameOf(i)}${i.type === 'movie' && i.released ? ` (${i.released})` : ''}`];
+  const parts = [`• ${nameOf(i)}`];
   if (i.type === 'manga') {
     if (i.read) parts.push(`Chapter ${i.read}`);
     if (i.done) parts.push('Completed');
@@ -781,7 +772,6 @@ function mergeLibraries(current, incoming) {
     if (years.length) merged.years = years;
     const views = [...new Set([...(old.views || []), ...(next.views || [])])].sort();
     if (views.length) merged.views = views;
-    merged.released = next.released || old.released || null;
     if (next.type === 'movie') {
       merged.year = years.at(-1) ?? next.year ?? old.year ?? null;
       merged.date = [old.date, next.date].filter(Boolean).sort().pop() || '';
@@ -832,26 +822,22 @@ $('typeInput').addEventListener('change', () => {
   const type = $('typeInput').value;
   $('seasonField').classList.toggle('hidden', type !== 'tv' && type !== 'anime');
   const movie = type === 'movie';
-  $('releaseField').classList.toggle('hidden', !movie);
-  $('watchedField').classList.toggle('hidden', !movie);
+  $('watchedField').classList.toggle('hidden', type === 'manga');
   $('yearField').classList.toggle('hidden', type === 'manga');
-  $('yearInput').placeholder = movie ? `Empty = ${thisYear()}` : 'Empty = not started';
+  $('yearInput').placeholder = `Empty = ${thisYear()}`;
 });
 $('addForm').addEventListener('submit', event => {
   event.preventDefault();
   const type = $('typeInput').value;
   const typed = $('titleInput').value.trim();
-  const item = { id: uid(), type, title: typed.replace(DASH, '').trim(), korean: $('koreanInput').checked || DASH.test(typed), rating: 0, note: '' };
+  const item = { id: uid(), type, title: typed.replace(DASH, '').trim(), korean: $('koreanInput').checked || DASH.test(typed), rating: 0, note: '', added: today() };
   if (!item.title) return toast('Enter a title.', true);
   const text = $('yearInput').value;
   let year = text === '' || type === 'manga' ? null : Number(text);
   if (year !== null && !(validYear(year) && year <= thisYear())) return toast(`Enter a watched year from 1900 to ${thisYear()}, or leave it empty.`, true);
+  if (type !== 'manga') year = $('watchedInput').checked ? year ?? thisYear() : null;
   if (type === 'movie') {
-    const releaseText = $('releaseInput').value;
-    const released = releaseText === '' ? null : Number(releaseText);
-    if (released !== null && !(Number.isInteger(released) && released >= 1870 && released <= 2100)) return toast('Enter a release year between 1870 and 2100.', true);
-    year = $('watchedInput').checked ? year ?? thisYear() : null;
-    Object.assign(item, { released, year, date: '', ...(year ? { years: [year] } : {}) });
+    Object.assign(item, { year, date: '', ...(year ? { years: [year] } : {}) });
   } else if (type === 'manga') Object.assign(item, { read: 0, log: {} });
   else {
     const seasons = parseSeasons($('seasonsInput').value);
@@ -860,8 +846,9 @@ $('addForm').addEventListener('submit', event => {
   }
   if (items.some(i => sameTitle(i, item))) return toast('That title is already in your library.', true);
   if (commit([item, ...items], 'Title added')) {
-    $('titleInput').value = $('seasonsInput').value = $('releaseInput').value = '';
+    $('titleInput').value = $('seasonsInput').value = '';
     $('koreanInput').checked = false;
+    $('watchedInput').checked = true;
   }
   render();
 });
@@ -895,10 +882,10 @@ $('cancelImport').addEventListener('click', resetImport);
 $('listBtn').addEventListener('click', () => { resetList(); $('listDialog').showModal(); });
 $('closeList').addEventListener('click', () => $('listDialog').close());
 $('previewBtn').addEventListener('click', previewList);
-for (const id of ['listText', 'listType', 'listDash']) $(id).addEventListener('input', resetList);
+for (const id of ['listText', 'listType', 'listDash', 'listUndated']) $(id).addEventListener('input', resetList);
 $('listConfirm').addEventListener('click', () => {
   if (!pendingList) return;
-  const { next, report } = applyList(items, pendingList);
+  const { next, report } = applyList(items, pendingList, $('listUndated').checked);
   if (commit(next, `Imported: ${report.added.length} added, ${report.updated.length} updated, ${report.skipped.length} skipped`)) {
     $('listDialog').close(); $('listText').value = ''; resetList();
   } else $('listPreview').prepend(el('p', {}, 'Not imported: the library could not be saved.'));
