@@ -104,3 +104,4 @@ dialog>label{margin-top:10px}
 }
 @media(max-width:380px){.detail-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
+.season summary{font-size:13px;min-height:42px}

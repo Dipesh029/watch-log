@@ -35,6 +35,12 @@ function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 const logDate = () => $('logDate').value || today();
+// Older data may hold millisecond timestamps or date-times. Both become YYYY-MM-DD.
+function dayOf(value) {
+  if (value == null || value === '' || (typeof value === 'string' && value.length === 10)) return value;
+  const d = new Date(value);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 function fmtDate(value) {
   if (typeof value !== 'string' || !value) return 'date unknown';
   const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
@@ -100,7 +106,10 @@ function parseLibrary(data) {
     if (item.rating != null && !(typeof item.rating === 'number' && item.rating >= 0 && item.rating <= 5)) fail('an invalid rating');
     if (item.released != null && !inRange(item.released, 1870, 2100)) fail('an invalid release year');
     if (item.year != null && item.year !== 0 && !inRange(Number(item.year), 1900, 2100)) fail('an invalid watched year');
-    for (const key of ['date', 'last', 'added']) if (!isStamp(item[key])) fail('an invalid date');
+    for (const key of ['date', 'last', 'added']) {
+      if (!isStamp(item[key])) fail('an invalid date');
+      if (item[key] !== undefined) item[key] = dayOf(item[key]);
+    }
     if (item.years !== undefined && !(Array.isArray(item.years) && item.years.length <= 200 && item.years.every(y => inRange(y, 1900, 2100)))) fail('invalid watched years');
     if (item.views !== undefined) {
       if (!(Array.isArray(item.views) && item.views.length <= MAX.views && item.views.every(isDate))) fail('invalid viewing dates');
@@ -119,12 +128,20 @@ function parseLibrary(data) {
       if (!isObject(item.eps)) fail('invalid episode history');
       const keys = Object.keys(item.eps);
       if (keys.length > MAX.perTitle) fail('too many episode records');
-      for (const k of keys) {
+      for (const k of Object.keys(item.eps)) {
         const m = /^(\d{1,4})x(\d{1,4})$/.exec(k);
         if (!m || Number(m[1]) > 1000 || !inRange(Number(m[2]), 1, MAX.perTitle)) fail('an invalid episode number');
         if (!isStamp(item.eps[k])) fail('an invalid episode date');
       }
-      records += keys.length;
+      // 01x01 and 1x1 are the same episode: keep one, with the earliest date.
+      const eps = {};
+      for (const [k, v] of Object.entries(item.eps)) {
+        const key = k.split('x').map(Number).join('x');
+        const date = dayOf(v);
+        eps[key] = Object.hasOwn(eps, key) ? earlier(eps[key], date) : date;
+      }
+      item.eps = eps;
+      records += Object.keys(eps).length;
     }
     if (item.type === 'manga') {
       item.read ??= 0;
@@ -165,6 +182,8 @@ function load() {
   }
 }
 // Web Locks let only one tab check and write at a time.
+// Without Web Locks there is no atomic protection between tabs; a near-simultaneous save is only detected and reported.
+let lastSaved = 0;
 const withLock = task => (navigator.locks ? navigator.locks.request(KEY, task) : Promise.resolve().then(task));
 // Write first, then update the screen. A failed or stale write changes nothing.
 function commit(build, message) {
@@ -186,6 +205,7 @@ function commit(build, message) {
       const raw = JSON.stringify(next);
       localStorage.setItem(KEY, raw);
       storedRaw = raw;
+      lastSaved = Date.now();
     } catch {
       toast('Not saved: browser storage is full or blocked. Download a backup.', true);
       return false;
@@ -211,7 +231,16 @@ async function update(id, mutate, message = 'Saved') {
 
 /* ---------- derived values ---------- */
 const seasonNumber = (item, index) => item.seasonNums?.[index] ?? index + 1;
-function progress(item) {
+let memo = null;   // derived values, kept only while one render runs
+function cached(kind, item, work) {
+  if (!memo) return work(item);
+  const key = memo[kind];
+  if (!key.has(item)) key.set(item, work(item));
+  return key.get(item);
+}
+const progress = item => cached('progress', item, computeProgress);
+const yearsOf = item => cached('years', item, computeYears);
+function computeProgress(item) {
   const keys = Object.keys(item.eps || {});
   let remaining = 0;
   let known = item.seasons.length > 0;
@@ -229,7 +258,7 @@ const isKorean = item => item.korean ?? DASH.test(item.title);
 const nameOf = item => item.title.replace(DASH, '').trim() || item.title;
 const validYear = y => Number.isInteger(y) && y >= 1900 && y <= 2100;
 // Every year a title was watched or read. A title can belong to several.
-function yearsOf(item) {
+function computeYears(item) {
   const set = new Set(item.years || []);
   if (item.type === 'movie') set.add(Number(item.year));
   if (isSeries(item)) for (const v of Object.values(item.eps)) {
@@ -295,7 +324,7 @@ function renderSummary() {
     ['Movies watched', items.filter(i => i.type === 'movie' && stateOf(i) === 'done').length],
     ['Korean titles', items.filter(isKorean).length],
     ['Episodes watched', items.filter(isSeries).reduce((n, i) => n + progress(i).watched, 0)],
-    ['Chapters read', items.filter(i => i.type === 'manga').reduce((n, i) => n + i.read, 0)],
+    ['Current chapter total', items.filter(i => i.type === 'manga').reduce((n, i) => n + i.read, 0)],
   ];
   $('summary').replaceChildren(...stats.map(([label, value]) => {
     const box = el('div', { class: 'stat' });
@@ -448,16 +477,23 @@ function toggleEpisode(item, key) {
     else { t.eps[key] = date; t.last = later(t.last, date); }
   }, marked ? 'Episode unmarked' : 'Episode marked watched');
 }
+const openSeasons = new Map();   // season panels opened or closed by the person
 function episodeSection(item, box) {
+  const firstOpen = Math.max(0, item.seasons.findIndex((count, i) => !count || Array.from({ length: count }, (_, e) => `${seasonNumber(item, i)}x${e + 1}`).some(k => !Object.hasOwn(item.eps, k))));
   item.seasons.forEach((count, index) => {
     const n = seasonNumber(item, index);
     const marked = Object.keys(item.eps).filter(k => Number(k.split('x')[0]) === Number(n)).map(k => Number(k.split('x')[1]));
     // Show recorded episodes even when they exceed the current season count.
     const numbers = [...new Set([...Array.from({ length: count }, (_, i) => i + 1), ...marked])].sort((a, b) => a - b);
-    const section = el('div', { class: 'season' });
-    section.append(el('h3', {}, `Season ${n}: ${marked.length}${count ? ` of ${count}` : ' watched, total unknown'}`));
+    const id = `${item.id}|${n}`;
+    const section = el('details', { class: 'season' });
+    section.open = openSeasons.get(id) ?? index === firstOpen;
+    section.append(el('summary', {}, `Season ${n}: ${marked.length}${count ? ` of ${count}` : ' watched, total unknown'}`));
     const grid = el('div', { class: 'episodes' });
-    numbers.forEach(ep => {
+    // Buttons are only created once a season is opened.
+    const fill = () => {
+      if (grid.childElementCount) return;
+      numbers.forEach(ep => {
       const key = `${n}x${ep}`;
       const done = Object.hasOwn(item.eps, key);
       grid.append(button(String(ep), () => toggleEpisode(item, key), {
@@ -469,6 +505,9 @@ function episodeSection(item, box) {
       const next = Math.max(0, ...marked) + 1;
       grid.append(button(`Mark episode ${next}`, () => toggleEpisode(item, `${n}x${next}`)));
     }
+    };
+    if (section.open) fill();
+    section.addEventListener('toggle', () => { openSeasons.set(id, section.open); if (section.open) fill(); });
     section.append(grid);
     if (count) {
       const all = Array.from({ length: count }, (_, i) => `${n}x${i + 1}`);
@@ -628,7 +667,14 @@ function renderYearFilter() {
   select.replaceChildren(el('option', { value: 'all' }, 'All years'), ...years.map(y => el('option', { value: y }, y)), el('option', { value: 'unknown' }, 'Year unknown'));
   select.value = [...select.options].some(o => o.value === current) ? current : 'all';
 }
+const BATCH = 100;
+let limit = BATCH;
+let limitFor = '';
 function render() {
+  memo = { progress: new Map(), years: new Map() };
+  try { draw(); } finally { memo = null; }
+}
+function draw() {
   const focus = document.activeElement?.closest?.('#library') ? document.activeElement.getAttribute('aria-label') || document.activeElement.textContent : null;
   renderSummary();
   renderYearFilter();
@@ -636,8 +682,17 @@ function render() {
     b.classList.toggle('active', b.dataset.filter === filter);
     b.setAttribute('aria-pressed', b.dataset.filter === filter);
   });
-  const shown = visibleItems();
-  $('resultCount').textContent = `${shown.length} of ${items.length} titles`;
+  const all = visibleItems();
+  const view = [filter, $('searchInput').value, $('statusFilter').value, $('yearFilter').value, $('sortInput').value, $('favFilter').checked].join('|');
+  if (view !== limitFor) { limit = BATCH; limitFor = view; }
+  const totals = new Map();
+  if ($('sortInput').value === 'year') {
+    const order = k => Number(k) || (k === 'Year unknown' ? 1 : 0);
+    all.sort((a, b) => order(groupOf(b)) - order(groupOf(a)));
+    all.forEach(i => totals.set(groupOf(i), (totals.get(groupOf(i)) || 0) + 1));
+  }
+  const shown = all.slice(0, limit);
+  $('resultCount').textContent = `${all.length} of ${items.length} titles`;
   if (shown.length && $('sortInput').value === 'year') {
     const groups = new Map();
     for (const item of shown) {
@@ -647,7 +702,7 @@ function render() {
     }
     const order = k => Number(k) || (k === 'Year unknown' ? 1 : 0);
     $('library').replaceChildren(...[...groups].sort(([a], [b]) => order(b) - order(a)).flatMap(([key, list]) =>
-      [el('h2', { class: 'year-head' }, `${key} (${list.length})`), ...list.map(renderCard)]));
+      [el('h2', { class: 'year-head' }, `${key} (${totals.get(key)})`), ...list.map(renderCard)]));
   } else if (shown.length) $('library').replaceChildren(...shown.map(renderCard));
   else {
     const empty = el('div', { class: 'empty' });
@@ -655,6 +710,7 @@ function render() {
       el('span', {}, items.length ? 'Change the search or filters.' : 'Add a title, import your notes list, or restore a backup.'));
     $('library').replaceChildren(empty);
   }
+  if (all.length > shown.length) $('library').append(button(`Show more (${all.length - shown.length} left)`, () => { limit += BATCH; render(); }));
   if (focus) [...$('library').querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === focus)?.focus({ preventScroll: true });
 }
 
@@ -906,7 +962,11 @@ function mergeLibraries(current, incoming, conflicts = []) {
     merged.note = notes.length === 2 && !notes[0].includes(notes[1]) ? (notes[1].includes(notes[0]) ? notes[1] : notes.join('\n---\n')) : notes[0] || '';
     merged.korean = isKorean(old) || isKorean(next);
     merged.favorite = !!(old.favorite || next.favorite);
-    merged.done = !!(old.done || next.done);
+    // Completion: if the two copies disagree, the library on this device wins.
+    if (old.done !== undefined && next.done !== undefined && old.done !== next.done) {
+      conflicts.push(`${nameOf(old)}: stays ${old.done ? 'completed' : 'not completed'} (the backup differs)`);
+    }
+    if (old.done !== undefined || next.done !== undefined) merged.done = old.done ?? next.done;
     const added = [old.added, next.added].filter(Boolean).sort()[0];
     if (added) merged.added = added;
     const dates = [old.date, next.date].filter(isDate);
@@ -950,7 +1010,8 @@ async function readImport(file) {
     try { data = JSON.parse(await file.text()); } catch { throw new Error('The file is not valid JSON.'); }
     pending = parseLibrary(data);
     $('backupStatus').textContent = '';
-    $('importSummary').textContent = `Backup is valid: ${pending.length} titles. You have ${items.length} now.`;
+    if (pending.some(i => i.seasonNums && new Set(i.seasonNums.map(Number)).size !== i.seasonNums.length)) throw new Error('A show lists the same season number twice.');
+    $('importSummary').textContent = `Backup is valid: ${TYPES.map(t => `${LABELS[t]} ${pending.filter(i => i.type === t).length}`).join(', ')}. Schema ${data.schemaVersion ?? 'unversioned'}${typeof data.exportedAt === 'string' ? `, exported ${fmtDate(data.exportedAt.slice(0, 10))}` : ''}. You have ${items.length} titles now.`;
     const conflicts = [];
     $('mergeBtn').disabled = false;
     try {
@@ -1059,6 +1120,13 @@ $('listConfirm').addEventListener('click', async () => {
     $('listDialog').close(); $('listText').value = ''; resetList();
   } else { pendingList = entries; $('listPreview').prepend(el('p', {}, 'Not imported: the library could not be saved.')); }
   render();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !expanded || document.querySelector('dialog[open]')) return;
+  expanded = null; draft = {}; render();
+});
+window.addEventListener('storage', event => {
+  if (!navigator.locks && event.key === KEY && Date.now() - lastSaved < 2000) setTimeout(() => toast('Another tab saved at almost the same time. Check that your last change is still here.', true));
 });
 window.addEventListener('storage', event => {
   if (event.key !== KEY && event.key !== null) return;
