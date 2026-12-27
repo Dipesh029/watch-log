@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="src/app.css?v=4.0">
-  <script type="module" src="src/app.js?v=4.0"></script>
+  <link rel="stylesheet" href="src/app.css?v=4.1">
+  <script type="module" src="src/app.js?v=4.1"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v4.0</span>
+    <span class="version">v4.1</span>
     <h1>Watch Log</h1>
     <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
   </header>
@@ -80,7 +80,7 @@
     <p id="backupStatus" role="status" class="status"></p>
     <div id="importChoice" class="hidden">
       <p id="importSummary"></p>
-      <p class="small">Merge keeps everything here and adds the backup. Where both have a title, the backup's details win and watch history is combined. Replace removes what is here now.</p>
+      <p class="small">Merge keeps everything here and adds the backup. Where both have a title, the backup's details win and watch history is combined, but completed / not completed stays as it is on this device. Replace removes what is here now.</p>
       <div id="importConflicts"></div>
       <div class="dialog-actions">
         <button id="mergeBtn" type="button" class="primary">Merge</button>

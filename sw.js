@@ -1,7 +1,7 @@
 // Network first, so a new upload shows up straight away. The cache is only for offline use.
 const PREFIX = 'watch-log-';
-const CACHE = `${PREFIX}4.0`;
-const FILES = ['./', 'src/app.css?v=4.0', 'src/app.js?v=4.0', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+const CACHE = `${PREFIX}4.1`;
+const FILES = ['./', 'src/app.css?v=4.1', 'src/app.js?v=4.1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE)

@@ -1,4 +1,4 @@
-# Watch Log (v4.0)
+# Watch Log (v4.1)
 
 A private tracker for movies, TV shows, anime and manga. A static site: no backend, account, API or build step.
 
@@ -12,7 +12,7 @@ A private tracker for movies, TV shows, anime and manga. A static site: no backe
 Everything is in this browser's `localStorage` under `watchlog.v1`. Clearing site data erases it. Before the first change a one-time copy is kept under `watchlog.v1.pre-update`. Unreadable data is left untouched and can be downloaded.
 
 ## Backup and restore
-**Backup** downloads a full JSON copy or a readable text list. Restore validates the whole file first, then offers **Merge** or **Replace**. Merge combines history, takes the larger chapter counts, keeps both notes and lists values it will change.
+**Backup** downloads a full JSON copy or a readable text list. Restore validates the whole file first, then offers **Merge** or **Replace**. Merge combines history, takes the larger chapter counts, keeps both notes and lists values it will change. If completion differs, this device wins.
 
 ## Notes import
 One title per line. Headings (`Movies`, `TV Series`, `Korean TV Shows`, `Anime`, `Manga`…) set the category, a year on its own line applies below it, and `To watch` marks unwatched titles. A leading dash marks Korean unless unticked. Preview before importing.
