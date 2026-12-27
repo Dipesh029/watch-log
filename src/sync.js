@@ -20,6 +20,9 @@ async function request(url, body) {
 }
 const anilist = async (query, variables) => (await request('https://graphql.anilist.co', { query, variables })).data;
 
+const clean = t => t.replace(/^\s*[-–—]+\s*/, '').trim();
+const isShow = i => i.type === 'tv' || i.type === 'anime';
+const viaOf = link => link.via || (link.season ? 'anime' : 'tv');
 const providers = {
   tv: {
     name: 'TVmaze',
@@ -56,10 +59,17 @@ async function check(ids, force) {
   if (!navigator.onLine) return draw();
   for (const item of library()) {
     const link = state[item.id];
-    if (!link || !providers[item.type] || (ids && !ids.includes(item.id)) || (!force && Date.now() - (link.tried || 0) < TTL)) continue;
+    if (!link || !isShow(item) || (ids && !ids.includes(item.id)) || (!force && Date.now() - (link.tried || 0) < TTL)) continue;
     link.tried = Date.now();
     try {
-      Object.assign(link, await providers[item.type].details(link.ext, link.season), { checked: Date.now(), error: '' });
+      Object.assign(link, await providers[viaOf(link)].details(link.ext, link.season), { checked: Date.now(), error: '' });
+      const counts = {};
+      for (const e of link.episodes) {
+        if (e.at === null || e.at > Date.now()) continue;
+        const [n, ep] = e.key.split('x').map(Number);
+        counts[n] = Math.max(counts[n] || 0, ep);
+      }
+      document.dispatchEvent(new CustomEvent('watchlog:seasons', { detail: { id: item.id, counts } }));
     } catch (error) {
       link.error = error.message;   // earlier results are kept
     }
@@ -69,61 +79,108 @@ async function check(ids, force) {
   draw();
 }
 
-async function match(item, box) {
+function connect(item, c, via, season = 0) {
+  state[item.id] = { via, ext: c.id, title: c.title, season };
+  save();
+}
+async function match(item, box, via = 'tv') {
   box.replaceChildren(el('p', 'Searching…'));
   try {
-    const found = await providers[item.type].search(item.title.replace(/^\s*[-–—]+\s*/, ''));
+    const found = await providers[via].search(clean(item.title));
     box.replaceChildren(el('p', found.length ? 'Choose the right one:' : 'No matches.'), ...found.map(c => btn(`${c.title} (${c.info})`, () => {
       // AniList lists each season as its own entry, so the season cannot be guessed.
-      const season = item.type === 'anime' ? Number(prompt('Which of your season numbers is this entry?', '1')) : 0;
-      if (item.type === 'anime' && !(Number.isInteger(season) && season > 0)) return;
-      state[item.id] = { ext: c.id, title: c.title, season };
-      save(); sync([item.id], true);
+      const season = via === 'anime' ? Number(prompt('Which of your season numbers is this entry?', '1')) : 0;
+      if (via === 'anime' && !(Number.isInteger(season) && season > 0)) return;
+      connect(item, c, via, season); sync([item.id], true);
     })));
   } catch (error) { box.replaceChildren(el('p', `Search failed: ${error.message}`)); }
 }
 
+// Looks up every unlinked title and proposes only unambiguous exact-title matches.
+async function matchAll() {
+  const box = $('bulk');
+  const todo = library().filter(i => isShow(i) && !state[i.id]).slice(0, 40);
+  const found = [];
+  $('matchAll').disabled = true;
+  for (const [n, item] of todo.entries()) {
+    box.replaceChildren(el('p', `Searching ${n + 1} of ${todo.length}…`));
+    try {
+      const name = clean(item.title).toLowerCase();
+      const exact = (await providers.tv.search(clean(item.title))).filter(c => c.title.toLowerCase() === name);
+      if (exact.length === 1) found.push([item, exact[0]]);
+    } catch { break; }
+    await new Promise(ok => setTimeout(ok, 600));
+  }
+  $('matchAll').disabled = false;
+  const rows = found.map(([item, c]) => {
+    const tick = el('input', undefined, { type: 'checkbox', checked: true });
+    const row = el('label', undefined, { className: 'check' });
+    row.append(tick, `${clean(item.title)} → ${c.title} (${c.info})`);
+    return { row, tick, item, c };
+  });
+  box.replaceChildren(el('p', rows.length ? `Untick any wrong match. ${todo.length - rows.length} need choosing by hand.` : 'No exact matches. Link these one by one.'), ...rows.map(r => r.row));
+  if (rows.length) box.append(btn('Link ticked titles', () => {
+    const chosen = rows.filter(r => r.tick.checked);
+    chosen.forEach(r => connect(r.item, r.c, 'tv'));
+    box.replaceChildren();
+    sync(chosen.map(r => r.item.id), true);
+  }));
+}
+const label = k => `S${k.replace('x', ' E')}`;
+const mark = (id, keys, undated) => document.dispatchEvent(new CustomEvent('watchlog:watched', { detail: { id, keys, undated } }));
 function card(item) {
   const link = state[item.id];
-  const provider = providers[item.type];
   const box = el('details', undefined, { className: 'season' });
   const results = el('div', undefined, { className: 'sync-results' });
-  const title = item.title.replace(/^\s*[-–—]+\s*/, '');
+  const title = clean(item.title);
   if (!link) {
-    box.append(el('summary', `${title}: not linked`), btn(`Find on ${provider.name}`, () => match(item, results)), results);
+    box.append(el('summary', `${title}: not linked`), btn('Find on TVmaze', () => match(item, results)));
+    if (item.type === 'anime') box.append(btn('Find on AniList', () => match(item, results, 'anime')));
+    box.append(results);
     return { box, count: 0 };
   }
+  const provider = providers[viaOf(link)];
   const eps = link.episodes || [];
   const unseen = eps.filter(e => e.at !== null && e.at <= Date.now() && !Object.hasOwn(item.eps || {}, e.key));
-  const upcoming = eps.filter(e => e.at > Date.now());
   const unknown = eps.filter(e => e.at === null).length;
-  const label = k => `S${k.replace('x', ' E')}`;
-  box.append(el('summary', `${title}: ${link.checked ? `${unseen.length} aired, unwatched` : 'not checked yet'}`),
+  box.append(el('summary', `${title}: ${link.checked ? `${unseen.length} to watch` : 'not checked yet'}`),
     el('p', `${provider.name}: ${link.title} · ${link.status || 'status unknown'} · checked ${link.checked ? new Date(link.checked).toLocaleString() : 'never'}${link.error ? ` · last attempt failed: ${link.error}` : ''}`, { className: 'small' }));
-  if (upcoming.length) box.append(el('p', `Upcoming: ${upcoming.slice(0, 5).map(e => `${label(e.key)} on ${day(e.at)}`).join(', ')}`));
   if (unknown) box.append(el('p', `${unknown} listed without an air date.`, { className: 'small' }));
   if (unseen.length) {
+    const seasons = [...new Set(unseen.map(e => e.key.split('x')[0]))];
+    const bulk = el('div', undefined, { className: 'row' });
+    const markMany = (keys, what) => { if (confirm(`Mark ${what} of ${title} as watched, with no watch date? Check the numbering matches yours.`)) mark(item.id, keys, true); };
+    seasons.forEach(n => bulk.append(btn(`✓ Season ${n}`, () => markMany(unseen.filter(e => e.key.split('x')[0] === n).map(e => e.key), `season ${n}`))));
+    bulk.append(btn('✓ All aired', () => markMany(unseen.map(e => e.key), 'all aired episodes')));
     const grid = el('div', undefined, { className: 'episodes' });
-    unseen.slice(0, 60).forEach(e => grid.append(btn(label(e.key), () => {
-      if (confirm(`Mark ${label(e.key)} as watched? Check the numbering matches yours.`)) document.dispatchEvent(new CustomEvent('watchlog:watched', { detail: { id: item.id, key: e.key } }));
-    })));
-    box.append(el('p', 'Tap an episode once you have watched it:', { className: 'small' }), grid);
+    unseen.slice(0, 60).forEach(e => grid.append(btn(label(e.key), () => mark(item.id, [e.key], false))));
+    box.append(bulk, el('p', 'Or tap one episode to mark it watched today:', { className: 'small' }), grid);
   }
   box.append(btn('Check now', () => sync([item.id], true)), btn('Unlink', () => { delete state[item.id]; save(); draw(); }));
   return { box, count: unseen.length };
 }
-
+function upcoming() {
+  const rows = library().filter(i => isShow(i) && state[i.id]).flatMap(i => (state[i.id].episodes || []).filter(e => e.at > Date.now()).map(e => ({ at: e.at, text: `${day(e.at)} · ${clean(i.title)} ${label(e.key)}` })));
+  rows.sort((a, b) => a.at - b.at);
+  return rows.length ? rows.slice(0, 100).map(r => el('p', r.text)) : [el('p', 'No dated upcoming episodes for linked shows.')];
+}
+let view = 'watch';
 function draw() {
   if (!$('syncDialog').open) return;
   const open = new Set([...$('syncList').querySelectorAll('details[open]')].map(d => d.dataset.id));
-  const cards = library().filter(i => providers[i.type]).map(item => {
+  const cards = library().filter(isShow).map(item => {
     const c = card(item); c.box.dataset.id = item.id; c.box.open = open.has(item.id); return c;
   });
   cards.sort((a, b) => b.count - a.count);
-  $('syncStatus').textContent = `${navigator.onLine ? '' : 'Offline: showing saved results. '}${cards.reduce((n, c) => n + c.count, 0)} aired episodes unwatched.`;
-  $('syncList').replaceChildren(...cards.map(c => c.box));
+  $('syncStatus').textContent = `${navigator.onLine ? '' : 'Offline: showing saved results. '}${cards.reduce((n, c) => n + c.count, 0)} aired episodes to watch.`;
+  $('viewWatch').classList.toggle('primary', view === 'watch');
+  $('viewNext').classList.toggle('primary', view === 'next');
+  $('syncList').replaceChildren(...(view === 'next' ? upcoming() : cards.map(c => c.box)));
 }
 
+$('matchAll').addEventListener('click', matchAll);
+$('viewWatch').addEventListener('click', () => { view = 'watch'; draw(); });
+$('viewNext').addEventListener('click', () => { view = 'next'; draw(); });
 $('syncBtn').addEventListener('click', () => { $('syncDialog').showModal(); draw(); });
 $('closeSync').addEventListener('click', () => $('syncDialog').close());
 $('syncAll').addEventListener('click', () => sync(null, true));

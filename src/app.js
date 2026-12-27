@@ -1125,18 +1125,36 @@ document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !expanded || document.querySelector('dialog[open]')) return;
   expanded = null; draft = {}; render();
 });
-// An episode confirmed from the release list uses the normal episode history.
-document.addEventListener('watchlog:watched', async ({ detail: { id, key } }) => {
-  const date = logDate();
-  const [season, episode] = key.split('x').map(Number);
+// Release checks add season sizes and confirmed episodes through the normal save path.
+const seasonAt = (t, n) => t.seasons.findIndex((_, i) => Number(seasonNumber(t, i)) === n);
+function growSeason(t, n, count) {
+  const at = seasonAt(t, n);
+  if (at < 0) { t.seasonNums = [...t.seasons.map((_, i) => seasonNumber(t, i)), n]; t.seasons = [...t.seasons, count]; }
+  else if (t.seasons[at] < count) t.seasons[at] = count;
+}
+document.addEventListener('watchlog:seasons', async ({ detail: { id, counts } }) => {
+  const item = items.find(i => i.id === id);
+  if (!item || !isSeries(item)) return;
+  const grows = Object.entries(counts).some(([n, c]) => { const at = seasonAt(item, Number(n)); return at < 0 || item.seasons[at] < c; });
+  if (!grows) return;
   await update(id, t => {
-    if (!isSeries(t) || Object.hasOwn(t.eps, key)) return;
-    const at = t.seasons.findIndex((_, i) => Number(seasonNumber(t, i)) === season);
-    if (at < 0) { t.seasonNums = [...t.seasons.map((_, i) => seasonNumber(t, i)), season]; t.seasons = [...t.seasons, 0]; }
-    else if (t.seasons[at] && t.seasons[at] < episode) t.seasons[at] = episode;
-    t.eps[key] = date;
-    t.last = later(t.last, date);
-  }, 'Episode marked watched');
+    // New episodes reopen a show whose seasons were already tracked.
+    if (t.seasons.length) t.done = false;
+    Object.entries(counts).forEach(([n, c]) => growSeason(t, Number(n), c));
+  }, 'Seasons added. Nothing was marked watched.');
+  document.dispatchEvent(new Event('watchlog:changed'));
+});
+document.addEventListener('watchlog:watched', async ({ detail: { id, keys, undated } }) => {
+  const date = undated ? '' : logDate();
+  await update(id, t => {
+    if (!isSeries(t)) return;
+    for (const key of keys) {
+      if (Object.hasOwn(t.eps, key)) continue;
+      growSeason(t, ...key.split('x').map(Number));
+      t.eps[key] = date;
+      if (date) t.last = later(t.last, date);
+    }
+  }, 'Marked watched');
   document.dispatchEvent(new Event('watchlog:changed'));
 });
 window.addEventListener('storage', event => {
