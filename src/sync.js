@@ -21,7 +21,7 @@ async function request(url, body) {
 const anilist = async (query, variables) => (await request('https://graphql.anilist.co', { query, variables })).data;
 
 const clean = t => t.replace(/^\s*[-–—]+\s*/, '').trim();
-const isShow = i => i.type === 'tv' || i.type === 'anime';
+const isShow = i => (i.type === 'tv' || i.type === 'anime') && !i.stopped;   // stopped titles are not checked or listed
 const viaOf = link => link.via || (link.season ? 'anime' : 'tv');
 // Posters are only accepted from the two providers' image hosts.
 const poster = url => (/^https:\/\/(static\.tvmaze\.com|s4\.anilist\.co)\/[\w./%-]+$/.test(url || '') ? url : '');
@@ -159,7 +159,7 @@ function card(item) {
     unseen.slice(0, 60).forEach(e => grid.append(btn(label(e.key), () => mark(item.id, [e.key], false))));
     box.append(bulk, el('p', 'Or tap one episode to mark it watched today:', { className: 'small' }), grid);
   }
-  box.append(btn('Check now', () => sync([item.id], true)), btn('Unlink', () => { delete state[item.id]; save(); draw(); }));
+  box.append(btn('Stop watching', () => document.dispatchEvent(new CustomEvent('watchlog:stop', { detail: { id: item.id } }))), btn('Check now', () => sync([item.id], true)), btn('Unlink', () => { delete state[item.id]; save(); draw(); }));
   box.querySelector('summary').prepend(...thumb(link.image));
   return { box, count: unseen.length };
 }

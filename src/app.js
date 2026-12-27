@@ -102,7 +102,7 @@ function parseLibrary(data) {
     if (ids.has(item.id)) fail('a duplicate ID');
     ids.add(item.id);
     if (item.note != null && (typeof item.note !== 'string' || item.note.length > MAX.note)) fail('an invalid or too long note');
-    for (const key of ['korean', 'favorite', 'done']) if (item[key] !== undefined && typeof item[key] !== 'boolean') fail(`an invalid “${key}” value`);
+    for (const key of ['korean', 'favorite', 'done', 'stopped']) if (item[key] !== undefined && typeof item[key] !== 'boolean') fail(`an invalid “${key}” value`);
     if (item.rating != null && !(typeof item.rating === 'number' && item.rating >= 0 && item.rating <= 5)) fail('an invalid rating');
     if (item.released != null && !inRange(item.released, 1870, 2100)) fail('an invalid release year');
     if (item.year != null && item.year !== 0 && !inRange(Number(item.year), 1900, 2100)) fail('an invalid watched year');
@@ -270,6 +270,7 @@ function computeYears(item) {
 }
 // One of: 'new' (not started), 'active' (in progress), 'done' (watched or completed).
 function stateOf(item) {
+  if (item.stopped && isSeries(item)) return 'stopped';
   if (item.type === 'movie') return validYear(Number(item.year)) || item.done ? 'done' : 'new';
   if (item.type === 'manga') return item.done ? 'done' : item.read > 0 || yearsOf(item).length ? 'active' : 'new';
   const p = progress(item);
@@ -278,7 +279,7 @@ function stateOf(item) {
 }
 const STATE_LABELS = {
   movie: { new: 'To watch', done: 'Watched' },
-  series: { new: 'Not started', active: 'In progress', done: 'Completed' },
+  series: { new: 'Not started', active: 'In progress', done: 'Completed', stopped: 'Stopped' },
   manga: { new: 'Not started', active: 'Reading', done: 'Completed' },
 };
 const stateLabel = item => STATE_LABELS[isSeries(item) ? 'series' : item.type][stateOf(item)];
@@ -597,6 +598,10 @@ function renderDetails(item) {
     }));
     if (done && isSeries(item) && progress(item).remaining === 0) actions.lastChild.remove();
   }
+  if (isSeries(item)) actions.append(button(item.stopped ? 'Resume tracking' : 'Mark as stopped', () => {
+    update(item.id, t => { t.stopped = !t.stopped; }, item.stopped ? 'Tracking resumed' : 'Stopped. Your history is kept.')
+      .then(() => document.dispatchEvent(new Event('watchlog:changed')));
+  }));
   if (item.type === 'manga') actions.append(button('+1 chapter', () => recordReading(item, item.read + 1)));
   actions.append(button(item.favorite ? '★ Remove favourite' : '☆ Add favourite', () => update(item.id, t => { t.favorite = !t.favorite; })));
   box.append(actions);
@@ -792,6 +797,7 @@ function parseList(text, type, fallbackYear, dashIsKorean) {
     for (let more = true; more;) {
       let m;
       more = false;
+      if (take(/\s+[–—-]\s+stopped$/i)) { entry.stopped = true; more = true; }
       if ((m = take(/\s+[–—-]\s+★\s?([1-5])$/))) { entry.rating = Number(m[1]); more = true; }
       if (take(/\s+[–—-]\s+favourite$/i)) { entry.favorite = true; more = true; }
       if (take(/\s+[–—-]\s+completed$/i)) { entry.completed = true; more = true; }
@@ -829,6 +835,7 @@ function applyList(list, entries, undated = false) {
       next.push(item);
     }
     if (e.korean) item.korean = true;
+    if (e.stopped) item.stopped = true;
     if (e.favorite) item.favorite = true;
     if (e.rating && !item.rating) item.rating = e.rating;
     if (e.released && !item.released) item.released = e.released;
@@ -853,7 +860,7 @@ function applyList(list, entries, undated = false) {
         } else {
           if (e.date && !item.last) item.last = e.date;
           // Never turns a title that is already in progress into a completed one.
-          if (e.completed || (item.type !== 'manga' && wasNew && !e.partial)) item.done = true;
+          if (e.completed || (!e.stopped && item.type !== 'manga' && wasNew && !e.partial)) item.done = true;
         }
       }
     }
@@ -918,6 +925,7 @@ function notesLine(i) {
     if (i.last) parts.push(`last read ${i.last}`);
   } else if (isSeries(i)) {
     const p = progress(i);
+    if (i.stopped) parts.push('Stopped');
     if (stateOf(i) === 'done') parts.push('Completed');
     else if (p.watched) parts.push(`${p.watched}${p.remaining === null ? '' : `/${p.watched + p.remaining}`} episodes`);
     if (i.last && isDate(String(i.last))) parts.push(`last watched ${i.last}`);
@@ -969,6 +977,7 @@ function mergeLibraries(current, incoming, conflicts = []) {
     const notes = [old.note, next.note].filter(Boolean);
     merged.note = notes.length === 2 && !notes[0].includes(notes[1]) ? (notes[1].includes(notes[0]) ? notes[1] : notes.join('\n---\n')) : notes[0] || '';
     merged.korean = isKorean(old) || isKorean(next);
+    if (old.stopped !== undefined) merged.stopped = old.stopped;   // this device wins
     merged.favorite = !!(old.favorite || next.favorite);
     // Completion: if the two copies disagree, the library on this device wins.
     if (old.done !== undefined && next.done !== undefined && old.done !== next.done) {
@@ -1163,6 +1172,10 @@ document.addEventListener('watchlog:watched', async ({ detail: { id, keys, undat
       if (date) t.last = later(t.last, date);
     }
   }, 'Marked watched');
+  document.dispatchEvent(new Event('watchlog:changed'));
+});
+document.addEventListener('watchlog:stop', async ({ detail: { id } }) => {
+  await update(id, t => { if (isSeries(t)) t.stopped = true; }, 'Stopped. Resume from the title in your list.');
   document.dispatchEvent(new Event('watchlog:changed'));
 });
 document.addEventListener('watchlog:posters', () => { if (!expanded) render(); });
