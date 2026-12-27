@@ -496,6 +496,7 @@ function renderCard(item) {
   if (item.added) copy.append(el('div', { class: 'meta' }, `Added ${fmtDate(item.added)}`));
   if (item.rating) copy.append(el('div', { class: 'meta' }, `Rated ${item.rating}/5`));
   main.append(copy, button(open ? 'Close' : 'Details', () => { expanded = open ? null : item.id; draft = {}; render(); }, { 'aria-expanded': open }));
+  copy.addEventListener('click', () => main.querySelector('button').click());
   card.append(main);
   if (open) card.append(renderDetails(item));
   return card;
@@ -848,6 +849,7 @@ $('addForm').addEventListener('submit', event => {
   if (commit([item, ...items], 'Title added')) {
     $('titleInput').value = $('seasonsInput').value = '';
     $('koreanInput').checked = false;
+    navigator.storage?.persist?.().catch(() => {});
     $('watchedInput').checked = true;
   }
   render();
@@ -856,8 +858,10 @@ $('tabs').addEventListener('click', event => {
   const b = event.target.closest('button[data-filter]');
   if (!b) return;
   filter = b.dataset.filter; expanded = null; draft = {}; render();
+  if (!window.matchMedia('(min-width: 601px)').matches) window.scrollTo({ top: 0 });
 });
-$('searchInput').addEventListener('input', render);
+let searchTimer;
+$('searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 120); });
 for (const id of ['statusFilter', 'sortInput', 'favFilter', 'yearFilter']) $(id).addEventListener('change', render);
 $('backupBtn').addEventListener('click', () => { $('backupStatus').textContent = ''; resetImport(); $('backupDialog').showModal(); });
 $('closeBackup').addEventListener('click', () => $('backupDialog').close());
@@ -906,7 +910,37 @@ $('startFresh').addEventListener('click', () => {
   }
   load(); render();
 });
+/* ---------- app install and phone behaviour ---------- */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  $('installBtn').classList.remove('hidden');
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $('installBtn').classList.add('hidden');
+});
+window.addEventListener('appinstalled', () => $('installBtn').classList.add('hidden'));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* the app works without it */ });
+// An installed app can stay open for days, so move the default date forward.
+let defaultDate = today();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || $('logDate').value !== defaultDate) return;
+  defaultDate = today();
+  $('logDate').value = defaultDate;
+});
+
 $('logDate').value = today();
 $('typeInput').dispatchEvent(new Event('change'));
 load();
 render();
+// Forms stay folded away on phones unless the library is empty.
+const wide = window.matchMedia('(min-width: 601px)').matches;
+$('addPanel').open = wide || !items.length;
+$('filterPanel').open = wide;
+// Ask the browser not to clear the library when the device is short of space.
+if (items.length) navigator.storage?.persist?.().catch(() => {});
