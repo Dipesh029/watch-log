@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.tvmaze.com https://graphql.anilist.co; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; worker-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#000000">
@@ -10,14 +10,14 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="src/app.css?v=4.1">
-  <script type="module" src="src/app.js?v=4.1"></script>
+  <link rel="stylesheet" href="src/app.css?v=5.0">
+  <script type="module" src="src/app.js?v=5.0"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v4.1</span>
+    <span class="version">v5.0</span>
     <h1>Watch Log</h1>
-    <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
+    <div class="row"><button id="installBtn" type="button" class="primary hidden">Install app</button><button id="syncBtn" type="button">Updates</button><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup</button></div>
   </header>
   <main>
     <div id="storageWarning" class="warning hidden" role="alert">
@@ -101,6 +101,14 @@
     <div class="dialog-actions"><button id="previewBtn" type="button">Preview</button><button id="listConfirm" type="button" class="primary hidden">Import these titles</button></div>
     <div id="listPreview" role="status"></div>
   </dialog>
+  <dialog id="syncDialog">
+    <div class="dialog-head"><h2>Updates</h2><button id="closeSync" type="button" class="icon-btn" aria-label="Close">×</button></div>
+    <p class="small">TV data from <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVmaze</a> (CC BY-SA). Anime data from <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>. Titles you search are sent to them. Manga chapter checks are not available.</p>
+    <div class="dialog-actions"><button id="syncAll" type="button" class="primary">Check all linked</button></div>
+    <p id="syncStatus" role="status" class="status"></p>
+    <div id="syncList" class="library"></div>
+  </dialog>
   <footer>Private to this browser · No account · No cloud sync</footer>
+  <script type="module" src="src/sync.js?v=5.0"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-# Watch Log (v4.1)
+# Watch Log (v5.0)
 
-A private tracker for movies, TV shows, anime and manga. A static site: no backend, account, API or build step.
+A private tracker for movies, TV shows, anime and manga. A static site: no backend, account or build step.
 
 ## Features
 - Movies: release year, watched year and date, repeat viewings, watched with an unknown year, or to watch.
@@ -36,3 +36,8 @@ Needs Node 18+.
 - The text list omits individual episode dates and yearly manga counts. Use JSON for backups.
 - One date is kept per watched episode.
 - Limits: 5,000 titles, 2,000 episodes per title, 100,000 episodes in total, 10 MB per backup.
+
+## Updates (release checks)
+Link a show (TVmaze) or anime (AniList) in **Updates** and confirm the match. Linked titles are checked on opening, at most every 12 hours. Nothing is marked watched unless you tap it. Titles you search are sent to these services.
+
+Limits: no manga chapter checks (MangaDex and MangaUpdates do not serve browser pages reliably), no specials, no announced-season view, no notifications. TVmaze numbering may differ from yours. AniList has one entry per season and only dates the next episode. Links and cached results are not in JSON backups.
