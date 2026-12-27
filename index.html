@@ -5,15 +5,15 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#000000">
   <title>Watch Log</title>
   <link rel="stylesheet" href="src/app.css">
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <h1>Watch Log</h1>
-    <button id="backupBtn" type="button" class="quiet">Backup / Restore</button>
+    <h1>Watch Log <small class="version">v2.1</small></h1>
+    <div class="row"><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup / Restore</button></div>
   </header>
   <main>
     <div id="storageWarning" class="warning hidden" role="alert">
@@ -25,8 +25,9 @@
       <form id="addForm" class="add-form">
         <label>Title<input id="titleInput" maxlength="200" required autocomplete="off" placeholder="Movie, show, anime or manga"></label>
         <label>Type<select id="typeInput"><option value="movie">Movie</option><option value="tv">TV show</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
-        <label id="yearField">Release year<input id="yearInput" type="number" min="1800" max="3000" placeholder="Optional"></label>
+        <label id="yearField">Year watched<input id="yearInput" type="number" min="1900" max="2100" placeholder="Empty = not yet"></label>
         <label id="seasonField" class="hidden">Episodes per season<input id="seasonsInput" placeholder="12, 8 (0 = unknown)"></label>
+        <label class="check"><input id="koreanInput" type="checkbox">Korean</label>
         <button class="primary" type="submit">Add title</button>
       </form>
     </section>
@@ -38,11 +39,13 @@
         <button type="button" data-filter="tv">Shows</button>
         <button type="button" data-filter="anime">Anime</button>
         <button type="button" data-filter="manga">Manga</button>
+        <button type="button" data-filter="korean">Korean</button>
       </div>
       <div class="filters">
         <input id="searchInput" type="search" placeholder="Search titles" aria-label="Search titles">
         <select id="statusFilter" aria-label="Status"><option value="all">Any status</option><option value="watched">Watched</option><option value="unwatched">Unwatched / unfinished</option></select>
-        <select id="sortInput" aria-label="Sort by"><option value="added">Recently added</option><option value="title">Title A–Z</option><option value="activity">Last watched or read</option><option value="rating">Highest rated</option></select>
+        <select id="yearFilter" aria-label="Year watched"><option value="all">All years</option></select>
+        <select id="sortInput" aria-label="Sort by"><option value="year">By year watched</option><option value="added">Recently added</option><option value="title">Title A–Z</option><option value="activity">Last watched or read</option><option value="rating">Highest rated</option></select>
         <label class="check"><input id="favFilter" type="checkbox">Favourites only</label>
       </div>
     </section>
@@ -69,6 +72,17 @@
         <button id="cancelImport" type="button">Cancel</button>
       </div>
     </div>
+  </dialog>
+  <dialog id="listDialog">
+    <div class="dialog-head"><h2>Import your notes list</h2><button id="closeList" type="button" class="icon-btn" aria-label="Close">×</button></div>
+    <p class="small">One title per line. A leading dash means Korean. A line with only a year, such as 2024, applies to the titles below it. Lines such as Movies, Anime, TV shows or Manga switch category. Everything imported is treated as watched.</p>
+    <div class="list-fields">
+      <label>Category<select id="listType"><option value="movie">Movies</option><option value="tv">TV shows</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
+      <label>Year, if the list has no headings<input id="listYear" type="number" min="1900" max="2100" placeholder="Unknown"></label>
+    </div>
+    <label>Your list<textarea id="listText" rows="9" placeholder="2025&#10;Inception&#10;- Parasite"></textarea></label>
+    <div class="dialog-actions"><button id="previewBtn" type="button">Preview</button><button id="listConfirm" type="button" class="primary hidden">Import these titles</button></div>
+    <div id="listPreview" role="status"></div>
   </dialog>
   <footer>Private to this browser · No account · No cloud sync</footer>
 </body>
