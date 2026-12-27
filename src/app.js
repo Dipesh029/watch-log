@@ -598,6 +598,16 @@ function renderDetails(item) {
     }));
     if (done && isSeries(item) && progress(item).remaining === 0) actions.lastChild.remove();
   }
+  // For shows watched long ago: ticks every listed episode without inventing a watch date.
+  const missing = isSeries(item) ? item.seasons.flatMap((count, i) => Array.from({ length: count }, (_, e) => `${seasonNumber(item, i)}x${e + 1}`)).filter(k => !Object.hasOwn(item.eps, k)) : [];
+  if (missing.length) actions.append(button('✓ Mark all episodes watched', () => {
+    if (!confirm(`Mark ${missing.length} episodes as watched, with no watch date?`)) return;
+    update(item.id, t => {
+      missing.forEach(k => { t.eps[k] = ''; });
+      t.done = true;
+      t.stopped = false;
+    }, `${missing.length} episodes marked watched`).then(() => document.dispatchEvent(new Event('watchlog:changed')));
+  }));
   if (isSeries(item)) actions.append(button(item.stopped ? 'Resume tracking' : 'Mark as stopped', () => {
     update(item.id, t => { t.stopped = !t.stopped; }, item.stopped ? 'Tracking resumed' : 'Stopped. Your history is kept.')
       .then(() => document.dispatchEvent(new Event('watchlog:changed')));
