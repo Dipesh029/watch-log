@@ -7,12 +7,12 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#000000">
   <title>Watch Log</title>
-  <link rel="stylesheet" href="src/app.css">
-  <script type="module" src="src/app.js"></script>
+  <link rel="stylesheet" href="src/app.css?v=3.1">
+  <script type="module" src="src/app.js?v=3.1"></script>
 </head>
 <body>
   <header class="topbar">
-    <span class="version">v3.0</span>
+    <span class="version">v3.1</span>
     <h1>Watch Log</h1>
     <div class="row"><button id="listBtn" type="button">Import list</button><button id="backupBtn" type="button">Backup / Restore</button></div>
   </header>
@@ -27,7 +27,6 @@
       <form id="addForm" class="add-form">
         <label>Title<input id="titleInput" maxlength="200" required autocomplete="off" placeholder="Movie, show, anime or manga"></label>
         <label>Type<select id="typeInput"><option value="movie">Movie</option><option value="tv">TV show</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
-        <label id="releaseField">Release year<input id="releaseInput" type="number" min="1870" max="2100" placeholder="Optional"></label>
         <label id="yearField">Year watched<input id="yearInput" type="number" min="1900" max="2100"></label>
         <label id="seasonField" class="hidden">Episodes per season<input id="seasonsInput" placeholder="12, 8 (0 = unknown)"></label>
         <label id="watchedField" class="check"><input id="watchedInput" type="checkbox" checked>Watched</label>
@@ -79,10 +78,11 @@
   </dialog>
   <dialog id="listDialog">
     <div class="dialog-head"><h2>Import your notes list</h2><button id="closeList" type="button" class="icon-btn" aria-label="Close">×</button></div>
-    <p class="small">One title per line. Headings such as Movies, Korean TV Shows, Anime or Manga set the category. A year on its own line, such as 2024, applies to the titles below it. New titles without a year get the current year. Put unwatched titles under a “To watch” line.</p>
+    <p class="small">One title per line. Headings such as Movies, Korean TV Shows, Anime or Manga set the category. A year on its own line, such as 2024, applies to the titles below it. New titles are dated today unless a year heading says otherwise. Put unwatched titles under a “To watch” line.</p>
     <div class="list-fields">
       <label>Category if there is no heading<select id="listType"><option value="movie">Movies</option><option value="tv">TV shows</option><option value="anime">Anime</option><option value="manga">Manga</option></select></label>
       <label class="check"><input id="listDash" type="checkbox" checked>A leading dash means Korean</label>
+      <label class="check"><input id="listUndated" type="checkbox">Older titles: leave the year unknown</label>
     </div>
     <label>Your list<textarea id="listText" rows="9" placeholder="2025&#10;Inception&#10;- Parasite"></textarea></label>
     <div class="dialog-actions"><button id="previewBtn" type="button">Preview</button><button id="listConfirm" type="button" class="primary hidden">Import these titles</button></div>

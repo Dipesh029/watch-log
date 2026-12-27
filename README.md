@@ -1,4 +1,4 @@
-# Watch Log (v3.0)
+# Watch Log (v3.1)
 
 A static, private tracker for movies, TV shows, anime and manga. No account, server, API or build step.
 
@@ -7,10 +7,11 @@ A static, private tracker for movies, TV shows, anime and manga. No account, ser
 2. Drag in the *contents* of the `watch-log` folder, keeping `src/` and `tests/`.
 3. Choose **Create a new branch** and open a pull request into `main`.
 4. On that branch delete `chapters.yml` if present (uploading does not delete files).
+When releasing a new version, update `?v=` in `index.html` so browsers fetch the new files.
 5. Merge. Pages: **Settings → Pages → Deploy from a branch → main → /(root)**.
 
 ## Features
-- Movies: release year, watched year and date, repeat viewings. A new watched movie without a year gets the current year.
+- Movies: watched year and date, repeat viewings. New watched titles without a year get the current year, and every new title records the date added.
 - TV shows and anime: seasons, per-episode dates, Not started / In progress / Completed. `0` means an unknown episode count.
 - Manga: manual chapter, yearly history, Not started / Reading / Completed.
 - Favourites, ratings, notes, Korean flag, search, filters and sorting.
