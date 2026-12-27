@@ -1125,6 +1125,20 @@ document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !expanded || document.querySelector('dialog[open]')) return;
   expanded = null; draft = {}; render();
 });
+// An episode confirmed from the release list uses the normal episode history.
+document.addEventListener('watchlog:watched', async ({ detail: { id, key } }) => {
+  const date = logDate();
+  const [season, episode] = key.split('x').map(Number);
+  await update(id, t => {
+    if (!isSeries(t) || Object.hasOwn(t.eps, key)) return;
+    const at = t.seasons.findIndex((_, i) => Number(seasonNumber(t, i)) === season);
+    if (at < 0) { t.seasonNums = [...t.seasons.map((_, i) => seasonNumber(t, i)), season]; t.seasons = [...t.seasons, 0]; }
+    else if (t.seasons[at] && t.seasons[at] < episode) t.seasons[at] = episode;
+    t.eps[key] = date;
+    t.last = later(t.last, date);
+  }, 'Episode marked watched');
+  document.dispatchEvent(new Event('watchlog:changed'));
+});
 window.addEventListener('storage', event => {
   if (!navigator.locks && event.key === KEY && Date.now() - lastSaved < 2000) setTimeout(() => toast('Another tab saved at almost the same time. Check that your last change is still here.', true));
 });
