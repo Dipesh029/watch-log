@@ -1,21 +1,25 @@
-# Watch Log
+# Watch Log (v3.0)
 
-Version 2.1. The label beside the title is set in `index.html`.
+A static, private tracker for movies, TV shows, anime and manga. No account, server, API or build step.
 
-A static personal tracker for movies, TV shows, anime and manga. No account, server or build step.
+## Upload to GitHub
+1. Unzip on a computer. In the repository choose **Add file → Upload files**.
+2. Drag in the *contents* of the `watch-log` folder, keeping `src/` and `tests/`.
+3. Choose **Create a new branch** and open a pull request into `main`.
+4. On that branch delete `chapters.yml` if present (uploading does not delete files).
+5. Merge. Pages: **Settings → Pages → Deploy from a branch → main → /(root)**.
 
 ## Features
-- Add, edit, delete, favourite, rate and annotate titles.
-- Movies, TV shows and anime are tracked by the year watched, with an optional exact date.
-- Korean flag and section.
-- Notes list import: one title per line, leading dash = Korean, a year on its own line applies to titles below.
-- TV and anime: per-episode watched dates and progress. Use `0` for a season with an unknown episode count.
-- Manga: manual last-read chapter and chapters per year.
-- Search, category, status and favourite filters, with sorting.
-- Text list export, JSON backup, and validated restore (merge or replace).
+- Movies: release year, watched year and date, repeat viewings. A new watched movie without a year gets the current year.
+- TV shows and anime: seasons, per-episode dates, Not started / In progress / Completed. `0` means an unknown episode count.
+- Manga: manual chapter, yearly history, Not started / Reading / Completed.
+- Favourites, ratings, notes, Korean flag, search, filters and sorting.
+
+## Notes list import
+One title per line. Headings (`Movies`, `TV Series`, `Korean TV Shows`, `Anime`, `Manga`…) set the category, a year on its own line applies below it, and `To watch` marks unwatched titles. A leading dash marks Korean unless you untick that option. Preview before importing.
 
 ## Data
-Stored in this browser's `localStorage` under `watchlog.v1`. Before the first change, a one-time copy of existing data is kept under `watchlog.v1.pre-update` if space allows. If stored data cannot be read, the app leaves it untouched and offers it as a download.
+Stored in `localStorage` under `watchlog.v1`. The text export is for reading in notes apps and can be re-imported, but only the JSON backup holds full episode history.
 
-## Deploy
-GitHub **Settings → Pages → Deploy from a branch → main → /(root)**.
+## Tests
+`npm i playwright && npx playwright install chromium && node tests/e2e.cjs`
